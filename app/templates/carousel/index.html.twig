@@ -1,34 +1,104 @@
 {% extends 'base.html.twig' %}
 
-{% block title %}Hello CarouselController!{% endblock %}
+{% block title %}Galaxie Boissières — Guitares artisanales{% endblock %}
+
+{% block head_preload %}
+	{% if carousel is not empty and carousel[0].files is not empty %}
+		{% set lcpFile = carousel[0].files[0] %}
+		<link
+			rel="preload"
+			as="image"
+			href="{{ lcpFile.main960Url }}"
+			imagesrcset="{{ lcpFile.main480Url }} 480w, {{ lcpFile.main960Url }} 960w"
+			imagesizes="(max-width: 1024px) 92vw, 42vw"
+			fetchpriority="high"
+		>
+	{% endif %}
+{% endblock %}
 
 {% block body %}
 
-<div class="flex flex-col items-center space-y-12 w-11/12">
+<div class="flex flex-col items-center space-y-12 w-11/12 py-8">
 	<section class="flex flex-col items-center justify-center w-11/12 space-y-6">
-		<h1 class="text-5xl text-center">Bienvenue dans la Galaxie Boissières</h1>
+		<h1 class="text-4xl md:text-5xl text-center">Bienvenue dans la Galaxie Boissières</h1>
 		<h2 class="text-xl text-center">Ici gravitent les guitares Boissières qui ont changé d'orbite</h2>
 	</section>
 	{% for item in carousel %}
-	<section class="flex flex-row items-center justify-between w-full">
-		<div class="flex flex-col items-center justify-center space-y-6 w-5/12">
-			<h2 class="text-4xl uppercase">{{item.title | raw}}</h2>
-			{{item.description | raw}}
+	<section class="flex flex-col lg:flex-row items-center justify-between w-full gap-8{% if not loop.first %} carousel-section-deferred{% endif %}" data-carousel-item>
+		<div class="flex flex-col items-center justify-center space-y-6 w-full lg:w-5/12">
+			<h2 class="text-3xl md:text-4xl uppercase text-center">{{ item.title | striptags('<strong><em><a>') | raw }}</h2>
+			<div class="text-center space-y-2">{{ item.description | raw }}</div>
 		</div>
-		<div class="flex flex-col items-center justify-center w-5/12 space-y-6">
-			
-			<img src="{{asset('img/' ~ item.files[0].filename_disk)}}" class="w-full h-[640px] object-cover">
+		<div class="flex flex-col items-center justify-center w-full lg:w-5/12 space-y-6">
+			{% if item.files is not empty %}
+				{% set mainFile = item.files[0] %}
+				<img
+					src="{{ mainFile.main960Url }}"
+					srcset="{{ mainFile.main480Url }} 480w, {{ mainFile.main960Url }} 960w"
+					sizes="(max-width: 1024px) 92vw, 42vw"
+					width="{{ mainFile.mainWidth }}"
+					height="{{ mainFile.mainHeight }}"
+					alt="{{ mainFile.alt }}"
+					{% if loop.first %}
+						loading="eager"
+						fetchpriority="high"
+						decoding="sync"
+					{% else %}
+						loading="lazy"
+						decoding="async"
+					{% endif %}
+					data-carousel-main
+					class="w-full h-[420px] md:h-[640px] object-cover rounded"
+				>
 
-			<div class="flex flex-row items-center justify-center space-x-6">
-				{% for file in item.files %}
-					{% if loop.index0 != 0 %}
-						<img src="{{asset('img/' ~ file.filename_disk)}}" class="w-full max-h-14 object-cover">
-					{% endif%}
-				{% endfor%}
-			</div>
+				<div class="flex flex-row flex-wrap items-center justify-center gap-4">
+					{% for file in item.files %}
+						{% if loop.index0 != 0 %}
+							<button
+								type="button"
+								class="cursor-pointer focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-neutral-700 rounded"
+								aria-label="Afficher {{ file.alt }}"
+								data-carousel-thumb
+								data-main-src="{{ file.main960Url }}"
+								data-main-srcset="{{ file.main480Url }} 480w, {{ file.main960Url }} 960w"
+								data-main-width="{{ file.mainWidth }}"
+								data-main-height="{{ file.mainHeight }}"
+								data-main-alt="{{ file.alt }}"
+							>
+								<img
+									src="{{ file.thumbUrl }}"
+									width="{{ file.thumbWidth }}"
+									height="{{ file.thumbHeight }}"
+									alt="{{ file.alt }}"
+									loading="lazy"
+									decoding="async"
+									class="h-14 w-auto object-cover rounded"
+								>
+							</button>
+						{% endif %}
+					{% endfor %}
+				</div>
+			{% endif %}
 		</div>
 	</section>
 	{% endfor %}
 </div>
 
+{% endblock %}
+
+{% block javascripts %}
+<script>
+document.addEventListener('click', function (event) {
+	var btn = event.target.closest('[data-carousel-thumb]');
+	if (!btn) return;
+	var section = btn.closest('[data-carousel-item]');
+	var main = section && section.querySelector('[data-carousel-main]');
+	if (!main) return;
+	main.src = btn.dataset.mainSrc;
+	main.srcset = btn.dataset.mainSrcset;
+	main.width = btn.dataset.mainWidth;
+	main.height = btn.dataset.mainHeight;
+	main.alt = btn.dataset.mainAlt;
+});
+</script>
 {% endblock %}

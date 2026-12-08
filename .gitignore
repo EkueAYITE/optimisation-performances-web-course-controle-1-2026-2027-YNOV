@@ -28,3 +28,4 @@ app/yarn-error.log
 ###< symfony/webpack-encore-bundle ###
 logs
 postgres
+app/var/tailwind/v*/

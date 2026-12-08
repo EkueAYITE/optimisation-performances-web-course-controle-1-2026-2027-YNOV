@@ -1,3 +1,8 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+.carousel-section-deferred {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 720px;
+}

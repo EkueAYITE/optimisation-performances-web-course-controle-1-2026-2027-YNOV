@@ -2,44 +2,48 @@
 
 namespace App\Controller;
 
-use App\Repository\DirectusFilesRepository;
 use App\Repository\GalaxyRepository;
-use App\Repository\ModelesFilesRepository;
-use App\Repository\ModelesRepository;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Contracts\Cache\CacheInterface;
+use Symfony\Contracts\Cache\ItemInterface;
 
 final class CarouselController extends AbstractController
 {
+    private const CACHE_KEY = 'carousel_items_v1';
+    private const CACHE_TTL_SECONDS = 3600;
+    private const TEMPLATE_VERSION = 'carousel-tpl-v1';
+
     #[Route('/carousel', name: 'app_carousel')]
-    public function index(GalaxyRepository $galaxyRepository, ModelesRepository $modelesRepository, ModelesFilesRepository $modelesFilesRepository, DirectusFilesRepository $directusFilesRepository): Response
+    public function index(Request $request, GalaxyRepository $galaxyRepository, CacheInterface $cache): Response
     {
-        $galaxies = $galaxyRepository->findAll();
-        $carousel = [];
+        $carousel = $cache->get(self::CACHE_KEY, function (ItemInterface $item) use ($galaxyRepository): array {
+            $item->expiresAfter(self::CACHE_TTL_SECONDS);
 
-        foreach($galaxies as $galaxy) {
-            $carouselItem = [
-                'title' => $galaxy->getTitle(),
-                'description' => $galaxy->getDescription(),
-            ];
-            
-            $modele = $modelesRepository->find($galaxy->getModele());
-            $modelesFiles = $modelesFilesRepository->findBy([
-                'modeles_id' => $modele->getId()
-            ]);
-            $files = [];
+            return $galaxyRepository->findCarouselItems();
+        });
 
-            foreach($modelesFiles as $modelesFile) {
-                $file = $directusFilesRepository->find($modelesFile->getDirectusFilesId());
-                $files[] = $file;
-            }
-            $carouselItem['files'] = $files;
-            $carousel[] = $carouselItem;
+        $etag = substr(
+            hash('sha256', json_encode($carousel, \JSON_THROW_ON_ERROR).'|'.self::TEMPLATE_VERSION),
+            0,
+            32
+        );
+
+        $response = new Response();
+        $response->setPublic();
+        $response->setMaxAge(600);
+        $response->setSharedMaxAge(self::CACHE_TTL_SECONDS);
+        $response->headers->addCacheControlDirective('stale-while-revalidate', '86400');
+        $response->setEtag($etag);
+
+        if ($response->isNotModified($request)) {
+            return $response;
         }
-        
+
         return $this->render('carousel/index.html.twig', [
-            'carousel' => $carousel
-        ]);
+            'carousel' => $carousel,
+        ], $response);
     }
 }
